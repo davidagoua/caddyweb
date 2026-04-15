@@ -45,23 +45,23 @@ async def caddy_request(method: str, path: str, body=None, content_type="applica
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="index.html", context={"request": request})
 
 @app.get("/hosts", response_class=HTMLResponse)
 async def hosts_page(request: Request):
-    return templates.TemplateResponse("hosts.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="hosts.html", context={"request": request})
 
 @app.get("/hosts/new", response_class=HTMLResponse)
 async def host_new(request: Request):
-    return templates.TemplateResponse("host_form.html", {"request": request, "host": None})
+    return templates.TemplateResponse(request=request, name="host_form.html", context={"request": request, "host": None})
 
 @app.get("/config", response_class=HTMLResponse)
 async def config_page(request: Request):
-    return templates.TemplateResponse("config.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="config.html", context={"request": request})
 
 @app.get("/caddyfile", response_class=HTMLResponse)
 async def caddyfile_page(request: Request):
-    return templates.TemplateResponse("caddyfile.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="caddyfile.html", context={"request": request})
 
 # ─── Helper : parse une route Caddy en données de formulaire ──────────────────
 
@@ -115,7 +115,7 @@ async def host_edit_page(request: Request, server_name: str, index: int):
     resp_route  = await caddy_request("GET", f"/config/apps/http/servers/{server_name}/routes/{index}")
 
     if resp_route is None or resp_route.status_code != 200:
-        return templates.TemplateResponse("hosts.html", {"request": request})
+        return templates.TemplateResponse(request=request, name="hosts.html", context={"request": request})
 
     route  = resp_route.json()
     listen = [":80"]
@@ -123,7 +123,7 @@ async def host_edit_page(request: Request, server_name: str, index: int):
         listen = resp_server.json().get("listen", [":80"])
 
     host_data = parse_route_to_form(route, server_name, index, listen)
-    return templates.TemplateResponse("host_form.html", {
+    return templates.TemplateResponse(request=request, name="host_form.html", context={
         "request":   request,
         "host":      host_data,
         "host_json": json.dumps(host_data, ensure_ascii=False),
