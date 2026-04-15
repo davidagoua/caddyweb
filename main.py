@@ -15,6 +15,10 @@ CADDY_URL = os.getenv("CADDY_API_URL", "http://localhost:2019")
 app = FastAPI(title="CaddyWeb - Interface d'Administration Caddy")
 templates = Jinja2Templates(directory="templates")
 
+# ── Enregistrer le filtre tojson (absent de Starlette par défaut) ──────────────
+from markupsafe import Markup as _Markup
+templates.env.filters['tojson'] = lambda v, **kw: _Markup(json.dumps(v, ensure_ascii=False, **kw))
+
 # ─── Client HTTP vers Caddy ───────────────────────────────────────────────────
 
 async def caddy_request(method: str, path: str, body=None, content_type="application/json"):
@@ -119,7 +123,11 @@ async def host_edit_page(request: Request, server_name: str, index: int):
         listen = resp_server.json().get("listen", [":80"])
 
     host_data = parse_route_to_form(route, server_name, index, listen)
-    return templates.TemplateResponse("host_form.html", {"request": request, "host": host_data})
+    return templates.TemplateResponse("host_form.html", {
+        "request":   request,
+        "host":      host_data,
+        "host_json": json.dumps(host_data, ensure_ascii=False),
+    })
 
 # ─── API Proxy vers Caddy ─────────────────────────────────────────────────────
 

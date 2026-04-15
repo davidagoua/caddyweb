@@ -14,12 +14,13 @@
 {% endblock %}
 
 {% block content %}
-{# Passer les données du host au JS sous forme de JSON sécurisé #}
+{# Données du host injectées de façon sûre depuis Python (pré-sérialisées) #}
 {% if host %}
 <script>
-    window.__EDIT_HOST__ = {{ host | tojson }};
+    window.__EDIT_HOST__ = {{ host_json | safe }};
 </script>
 {% endif %}
+
 
 <div x-data="hostFormApp()" x-init="init()" class="max-w-3xl mx-auto space-y-5 animate-fade-in">
 
