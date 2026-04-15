@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full dark">
+<script>
+    // Prevent theme flash on load
+    (function() {
+        const t = localStorage.getItem('theme') || 'dark';
+        document.documentElement.classList.toggle('dark', t === 'dark');
+        document.documentElement.classList.toggle('light', t === 'light');
+    })();
+</script>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}CaddyWeb{% endblock %} — Interface Caddy</title>
+    <meta name="description" content="Interface d'administration graphique pour le serveur web Caddy" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        caddy: {
+                            50:  '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                        'slide-in': 'slideIn 0.3s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        slideIn: { '0%': { transform: 'translateY(-8px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; transition: background-color 0.3s, color 0.3s; }
+
+        /* ── DARK (default) ── */
+        .glass { background: rgba(15,23,42,0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); transition: background 0.3s, border-color 0.3s; }
+        .glass-light { background: rgba(30,41,59,0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.06); transition: background 0.3s; }
+
+        /* ── LIGHT theme overrides ── */
+        html.light body { background-color: #f0f4f8 !important; color: #1e293b !important; }
+        html.light aside { background: rgba(255,255,255,0.95) !important; border-right-color: rgba(0,0,0,0.07) !important; }
+        html.light .glass { background: rgba(255,255,255,0.88) !important; border-color: rgba(0,0,0,0.08) !important; box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
+        html.light .glass-light { background: rgba(241,245,249,0.95) !important; border-color: rgba(0,0,0,0.06) !important; }
+
+        /* Light: text colors */
+        html.light .text-white { color: #0f172a !important; }
+        html.light .text-slate-100, html.light .text-slate-200 { color: #1e293b !important; }
+        html.light .text-slate-300 { color: #334155 !important; }
+        html.light .text-slate-400 { color: #475569 !important; }
+        html.light .text-slate-500 { color: #64748b !important; }
+        html.light .text-slate-600 { color: #94a3b8 !important; }
+
+        /* Light: backgrounds */
+        html.light .bg-slate-950 { background-color: #f0f4f8 !important; }
+        html.light .bg-slate-900 { background-color: #e2e8f0 !important; }
+        html.light .bg-slate-800 { background-color: #cbd5e1 !important; }
+        html.light .bg-slate-700 { background-color: #b0bfcc !important; }
+
+        /* Light: borders */
+        html.light [class*="border-slate-8"] { border-color: rgba(0,0,0,0.09) !important; }
+        html.light [class*="border-slate-7"] { border-color: rgba(0,0,0,0.07) !important; }
+
+        /* Light: inputs */
+        html.light input, html.light textarea, html.light select {
+            background-color: rgba(255,255,255,0.9) !important;
+            border-color: rgba(0,0,0,0.12) !important;
+            color: #1e293b !important;
+        }
+        html.light input::placeholder, html.light textarea::placeholder { color: #94a3b8 !important; }
+
+        /* Light: code blocks */
+        html.light pre { background-color: #e2e8f0 !important; color: #1a5276 !important; }
+
+        /* Light: table rows */
+        html.light tbody tr:hover { background-color: rgba(0,0,0,0.02) !important; }
+        html.light tbody tr { border-color: rgba(0,0,0,0.06) !important; }
+
+        /* Light: scrollbar */
+        html.light ::-webkit-scrollbar-track { background: #f0f4f8; }
+        html.light ::-webkit-scrollbar-thumb { background: #94a3b8; }
+
+        /* Light: background gradient orbs */
+        html.light .orb-1 { background-color: rgba(14,165,233,0.08) !important; }
+        html.light .orb-2 { background-color: rgba(99,102,241,0.06) !important; }
+        html.light .orb-3 { background-color: rgba(6,182,212,0.05) !important; }
+
+        /* Light: cards hover */
+        html.light .card-hover:hover { box-shadow: 0 20px 40px rgba(0,0,0,0.08); }
+
+        /* Light: sidebar active */
+        html.light .sidebar-item.active { background: linear-gradient(135deg, rgba(14,165,233,0.12) 0%, rgba(129,140,248,0.12) 100%) !important; }
+
+        /* Light: notification backgrounds */
+        html.light .bg-emerald-900\/30 { background-color: rgba(220,252,231,0.9) !important; }
+        html.light .bg-red-900\/30 { background-color: rgba(254,226,226,0.9) !important; }
+        html.light .bg-sky-900\/30 { background-color: rgba(224,242,254,0.9) !important; }
+
+        /* Shared */
+        .gradient-text { background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .sidebar-item { transition: all 0.2s ease; }
+        .sidebar-item:hover { transform: translateX(4px); }
+        .sidebar-item.active { background: linear-gradient(135deg, rgba(14,165,233,0.2) 0%, rgba(129,140,248,0.2) 100%); border-left: 3px solid #38bdf8; }
+        .card-hover { transition: all 0.25s ease; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .badge-online { box-shadow: 0 0 8px rgba(34,197,94,0.5); }
+        .badge-offline { box-shadow: 0 0 8px rgba(239,68,68,0.5); }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="h-full bg-slate-950 text-slate-100" x-data="appState()" x-init="init()">
+
+<!-- Fond animé -->
+<div class="fixed inset-0 overflow-hidden pointer-events-none">
+    <div class="orb-1 absolute -top-40 -right-40 w-96 h-96 bg-blue-500/5 rounded-full blur-3xl"></div>
+    <div class="orb-2 absolute -bottom-40 -left-40 w-96 h-96 bg-indigo-500/5 rounded-full blur-3xl"></div>
+    <div class="orb-3 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-cyan-500/3 rounded-full blur-3xl"></div>
+</div>
+
+<div class="flex h-screen overflow-hidden relative">
+    <!-- SIDEBAR -->
+    <aside class="w-64 flex-shrink-0 glass border-r border-slate-800/50 flex flex-col z-10">
+        <!-- Logo -->
+        <div class="p-6 border-b border-slate-800/50">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
+                    <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold gradient-text">CaddyWeb</h1>
+                    <p class="text-xs text-slate-500">Admin Interface</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Caddy -->
+        <div class="px-4 py-3 border-b border-slate-800/50">
+            <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/50">
+                <span class="text-xs text-slate-400">Caddy API</span>
+                <div class="flex items-center gap-2">
+                    <template x-if="caddyOnline">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 badge-online animate-pulse"></span>
+                            <span class="text-xs font-medium text-emerald-400">En ligne</span>
+                        </span>
+                    </template>
+                    <template x-if="!caddyOnline">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-red-500 badge-offline animate-pulse-fast"></span>
+                            <span class="text-xs font-medium text-red-400">Hors ligne</span>
+                        </span>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+            <p class="text-xs font-semibold text-slate-600 uppercase tracking-wider px-3 mb-3">Navigation</p>
+
+            <a href="/" id="nav-dashboard" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 {% if request.url.path == '/' %}active text-sky-400{% endif %}">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                </svg>
+                Dashboard
+            </a>
+
+            <a href="/hosts" id="nav-hosts" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 {% if '/hosts' in request.url.path %}active text-sky-400{% endif %}">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
+                </svg>
+                Virtual Hosts
+                <span class="ml-auto text-xs bg-slate-700/60 text-slate-400 rounded-full px-2 py-0.5" x-text="hostsCount">0</span>
+            </a>
+
+            <a href="/config" id="nav-config" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 {% if request.url.path == '/config' %}active text-sky-400{% endif %}">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+                </svg>
+                Config JSON
+            </a>
+
+            <a href="/caddyfile" id="nav-caddyfile" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 {% if request.url.path == '/caddyfile' %}active text-sky-400{% endif %}">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                Caddyfile
+            </a>
+
+            <div class="pt-4">
+                <p class="text-xs font-semibold text-slate-600 uppercase tracking-wider px-3 mb-3">Monitoring</p>
+                <a href="#" @click.prevent="refreshStatus()" id="nav-refresh" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60">
+                    <svg class="w-4 h-4" :class="{'animate-spin': refreshing}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Actualiser
+                </a>
+
+                <!-- Thème -->
+                <button id="theme-toggle" @click="toggleTheme()"
+                        class="sidebar-item mt-1 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 w-full text-left">
+                    <template x-if="theme === 'dark'">
+                        <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                        </svg>
+                    </template>
+                    <template x-if="theme === 'light'">
+                        <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                        </svg>
+                    </template>
+                    <span x-text="theme === 'dark' ? 'Mode clair' : 'Mode sombre'"></span>
+                    <!-- Badge animé -->
+                    <span class="ml-auto w-7 h-4 rounded-full transition-all duration-300 flex items-center relative flex-shrink-0"
+                          :class="theme === 'light' ? 'bg-sky-400' : 'bg-slate-600'">
+                        <span class="absolute w-3 h-3 bg-white rounded-full shadow transition-all duration-300"
+                              :class="theme === 'light' ? 'left-3.5' : 'left-0.5'"></span>
+                    </span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- Version info -->
+        <div class="p-4 border-t border-slate-800/50">
+            <div class="flex items-center gap-2 px-3 py-2">
+                <div class="w-6 h-6 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center">
+                    <svg class="w-3 h-3 text-slate-400" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/>
+                    </svg>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-400">CaddyWeb v1.0</p>
+                    <p class="text-xs text-slate-600">localhost:2019</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="flex-1 overflow-y-auto">
+        <!-- Topbar -->
+        <div class="sticky top-0 z-10 glass border-b border-slate-800/50 px-8 py-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-semibold text-white">{% block page_title %}Dashboard{% endblock %}</h2>
+                    <p class="text-sm text-slate-500">{% block page_subtitle %}Vue d'ensemble de votre serveur Caddy{% endblock %}</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    {% block topbar_actions %}{% endblock %}
+                    <div class="text-xs text-slate-500 font-mono" x-text="currentTime"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-8">
+            <!-- Notifications -->
+            <template x-if="notification.show">
+                <div class="fixed top-4 right-4 z-50 animate-slide-in max-w-sm">
+                    <div :class="{
+                        'border-emerald-500/30 bg-emerald-900/30': notification.type === 'success',
+                        'border-red-500/30 bg-red-900/30': notification.type === 'error',
+                        'border-sky-500/30 bg-sky-900/30': notification.type === 'info',
+                    }" class="glass rounded-xl p-4 border flex items-start gap-3">
+                        <template x-if="notification.type === 'success'">
+                            <svg class="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </template>
+                        <template x-if="notification.type === 'error'">
+                            <svg class="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </template>
+                        <div class="flex-1">
+                            <p class="text-sm font-medium text-white" x-text="notification.message"></p>
+                        </div>
+                        <button @click="notification.show = false" class="text-slate-400 hover:text-white">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </template>
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+</div>
+
+<script>
+function appState() {
+    return {
+        caddyOnline: false,
+        hostsCount: 0,
+        refreshing: false,
+        currentTime: '',
+        theme: localStorage.getItem('theme') || 'dark',
+        notification: { show: false, message: '', type: 'info' },
+
+        async init() {
+            this.applyTheme(this.theme);
+            this.updateTime();
+            setInterval(() => this.updateTime(), 1000);
+            await this.refreshStatus();
+            setInterval(() => this.refreshStatus(), 15000);
+        },
+
+        toggleTheme() {
+            this.theme = this.theme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('theme', this.theme);
+            this.applyTheme(this.theme);
+        },
+
+        applyTheme(t) {
+            const html = document.documentElement;
+            if (t === 'light') {
+                html.classList.add('light');
+                html.classList.remove('dark');
+            } else {
+                html.classList.add('dark');
+                html.classList.remove('light');
+            }
+        },
+
+        updateTime() {
+            const now = new Date();
+            this.currentTime = now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+        },
+
+        async refreshStatus() {
+            this.refreshing = true;
+            try {
+                const [status, hosts] = await Promise.all([
+                    fetch('/api/status').then(r => r.json()),
+                    fetch('/api/hosts').then(r => r.json()).catch(() => [])
+                ]);
+                this.caddyOnline = status.online;
+                this.hostsCount = Array.isArray(hosts) ? hosts.length : 0;
+            } catch(e) {
+                this.caddyOnline = false;
+            }
+            this.refreshing = false;
+        },
+
+        notify(message, type = 'info') {
+            this.notification = { show: true, message, type };
+            setTimeout(() => this.notification.show = false, 4000);
+        }
+    }
+}
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

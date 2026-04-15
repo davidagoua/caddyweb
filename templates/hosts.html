@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+
+{% block title %}Virtual Hosts{% endblock %}
+{% block page_title %}Virtual Hosts{% endblock %}
+{% block page_subtitle %}Gestion des hôtes virtuels et des routes Caddy{% endblock %}
+
+{% block topbar_actions %}
+<a href="/hosts/new" id="btn-new-host"
+   class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-sm font-medium rounded-xl transition-all duration-200 shadow-lg shadow-sky-600/20">
+    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+    </svg>
+    Nouveau Host
+</a>
+{% endblock %}
+
+{% block content %}
+<div x-data="hostsApp()" x-init="init()" class="space-y-5 animate-fade-in">
+
+    <!-- Filtres & Recherche -->
+    <div class="glass rounded-2xl p-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="relative">
+                <input id="search-hosts"
+                    x-model="search"
+                    type="text"
+                    placeholder="Rechercher un domaine..."
+                    class="pl-9 pr-4 py-2 bg-slate-900/60 border border-slate-700/50 rounded-xl text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-sky-500/50 w-64 transition-all">
+                <svg class="absolute left-3 top-2.5 w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+            </div>
+
+            <select id="filter-type" x-model="filterType"
+                class="py-2 px-3 bg-slate-900/60 border border-slate-700/50 rounded-xl text-sm text-slate-300 focus:outline-none focus:border-sky-500/50 transition-all">
+                <option value="">Tous les types</option>
+                <option value="reverse_proxy">Reverse Proxy</option>
+                <option value="file_server">File Server</option>
+                <option value="redirect">Redirect</option>
+            </select>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span x-text="filteredHosts.length + ' host(s)'"></span>
+        </div>
+    </div>
+
+    <!-- Loader -->
+    <div x-show="loading" class="flex items-center justify-center py-20">
+        <div class="text-center">
+            <svg class="w-8 h-8 text-sky-500 animate-spin mx-auto mb-3" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+            <p class="text-sm text-slate-500">Chargement des hosts...</p>
+        </div>
+    </div>
+
+    <!-- Empty state -->
+    <div x-show="!loading && filteredHosts.length === 0" class="text-center py-20">
+        <div class="w-16 h-16 rounded-3xl bg-slate-800/80 flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
+            </svg>
+        </div>
+        <h3 class="text-base font-semibold text-slate-400 mb-2">Aucun virtual host</h3>
+        <p class="text-sm text-slate-600 mb-4">Commencez par créer un hôte virtuel pour votre serveur Caddy</p>
+        <a href="/hosts/new" class="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium rounded-xl transition-all">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            Créer un host
+        </a>
+    </div>
+
+    <!-- Tableau des hosts -->
+    <div x-show="!loading && filteredHosts.length > 0" class="glass rounded-2xl overflow-hidden">
+        <table class="w-full">
+            <thead>
+                <tr class="border-b border-slate-800/60">
+                    <th class="text-left px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Domaine(s)</th>
+                    <th class="text-left px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+                    <th class="text-left px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Écoute</th>
+                    <th class="text-left px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Destination</th>
+                    <th class="text-left px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Serveur</th>
+                    <th class="text-right px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/40">
+                <template x-for="host in filteredHosts" :key="host.id">
+                    <tr class="group hover:bg-slate-800/30 transition-colors cursor-pointer" @click="goToEdit(host)">
+                        <!-- Domaine -->
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                                     :class="{
+                                         'bg-sky-500/10': host.type === 'reverse_proxy',
+                                         'bg-emerald-500/10': host.type === 'file_server',
+                                         'bg-amber-500/10': host.type === 'redirect',
+                                         'bg-slate-700': !['reverse_proxy','file_server','redirect'].includes(host.type)
+                                     }">
+                                    <template x-if="host.type === 'reverse_proxy'">
+                                        <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+                                        </svg>
+                                    </template>
+                                    <template x-if="host.type === 'file_server'">
+                                        <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                                        </svg>
+                                    </template>
+                                    <template x-if="host.type === 'redirect'">
+                                        <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                                        </svg>
+                                    </template>
+                                    <template x-if="!['reverse_proxy','file_server','redirect'].includes(host.type)">
+                                        <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3"/>
+                                        </svg>
+                                    </template>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium text-white"
+                                       x-text="host.domains.length ? host.domains[0] : '*'"></p>
+                                    <p class="text-xs text-slate-500"
+                                       x-show="host.domains.length > 1"
+                                       x-text="'+' + (host.domains.length - 1) + ' autre(s)'"></p>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Type badge -->
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium"
+                                  :class="{
+                                      'bg-sky-500/10 text-sky-400': host.type === 'reverse_proxy',
+                                      'bg-emerald-500/10 text-emerald-400': host.type === 'file_server',
+                                      'bg-amber-500/10 text-amber-400': host.type === 'redirect',
+                                      'bg-slate-700 text-slate-400': !['reverse_proxy','file_server','redirect'].includes(host.type)
+                                  }"
+                                  x-text="host.type.replace(/_/g, ' ')"></span>
+                        </td>
+
+                        <!-- Ports -->
+                        <td class="px-6 py-4">
+                            <div class="flex flex-wrap gap-1">
+                                <template x-for="port in host.listen.slice(0,2)" :key="port">
+                                    <span class="text-xs font-mono bg-slate-800 text-slate-400 px-2 py-0.5 rounded-md" x-text="port"></span>
+                                </template>
+                            </div>
+                        </td>
+
+                        <!-- Destination -->
+                        <td class="px-6 py-4">
+                            <span class="text-xs font-mono text-slate-400 truncate max-w-32 block"
+                                  x-text="host.upstream || host.root || '—'"></span>
+                        </td>
+
+                        <!-- Serveur Caddy -->
+                        <td class="px-6 py-4">
+                            <span class="text-xs text-slate-500 font-mono" x-text="host.server"></span>
+                        </td>
+
+                        <!-- Actions -->
+                        <td class="px-6 py-4" @click.stop>
+                            <div class="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <!-- Éditer -->
+                                <a :href="'/hosts/' + host.server + '/' + host.index"
+                                   class="p-1.5 rounded-lg text-slate-500 hover:text-violet-400 hover:bg-violet-500/10 transition-all"
+                                   title="Modifier">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </a>
+                                <!-- Voir JSON de la route -->
+                                <button @click="viewRouteJson(host)"
+                                        class="p-1.5 rounded-lg text-slate-500 hover:text-sky-400 hover:bg-sky-500/10 transition-all"
+                                        title="Voir JSON">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </button>
+                                <!-- Supprimer -->
+                                <button @click="deleteHost(host)"
+                                        class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                                        title="Supprimer">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Modal JSON route -->
+    <div x-show="showJsonModal" @keydown.escape.window="showJsonModal = false"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="showJsonModal = false"></div>
+        <div class="relative glass rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col animate-slide-in">
+            <div class="flex items-center justify-between p-5 border-b border-slate-800/60">
+                <h3 class="text-sm font-semibold text-white">Configuration JSON de la route</h3>
+                <button @click="showJsonModal = false" class="text-slate-400 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto flex-1">
+                <pre class="text-xs font-mono text-emerald-400 bg-slate-900/80 rounded-xl p-4 overflow-x-auto" x-text="selectedJson"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function hostsApp() {
+    return {
+        loading: true,
+        hosts: [],
+        search: '',
+        filterType: '',
+        showJsonModal: false,
+        selectedJson: '',
+
+        get filteredHosts() {
+            return this.hosts.filter(h => {
+                const matchSearch = !this.search ||
+                    h.domains.some(d => d.toLowerCase().includes(this.search.toLowerCase())) ||
+                    h.upstream.toLowerCase().includes(this.search.toLowerCase()) ||
+                    h.server.toLowerCase().includes(this.search.toLowerCase());
+                const matchType = !this.filterType || h.type === this.filterType;
+                return matchSearch && matchType;
+            });
+        },
+
+        async init() {
+            await this.loadHosts();
+        },
+
+        async loadHosts() {
+            this.loading = true;
+            try {
+                const resp = await fetch('/api/hosts');
+                const data = await resp.json();
+                this.hosts = Array.isArray(data) ? data : [];
+            } catch(e) {
+                this.hosts = [];
+            }
+            this.loading = false;
+        },
+
+        goToEdit(host) {
+            window.location.href = `/hosts/${host.server}/${host.index}`;
+        },
+
+        viewRouteJson(host) {
+            this.selectedJson = JSON.stringify(host.route, null, 2);
+            this.showJsonModal = true;
+        },
+
+        async deleteHost(host) {
+            const label = host.domains.length ? host.domains.join(', ') : '(sans domaine)';
+            if (!confirm(`Supprimer le host "${label}" ?\n\nCette action est irréversible.`)) return;
+            try {
+                const resp = await fetch(`/api/hosts/${host.server}/${host.index}`, { method: 'DELETE' });
+                const data = await resp.json();
+                if (data.success) {
+                    this.$root.__x.$data.notify('Host supprimé avec succès', 'success');
+                    await this.loadHosts();
+                } else {
+                    this.$root.__x.$data.notify('Erreur: ' + (data.error || 'Inconnue'), 'error');
+                }
+            } catch(e) {
+                this.$root.__x.$data.notify('Erreur réseau lors de la suppression', 'error');
+            }
+        }
+    }
+}
+</script>
+{% endblock %}
