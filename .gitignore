@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+.Python
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+.env.local
+.env.production
+
+# uv lock (garder si vous voulez des builds reproductibles, sinon ignorer)
+# uv.lock
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+*.egg
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Caddy (si vous stockez des certs locaux)
+*.pem
+*.crt
+*.key
